@@ -1,20 +1,12 @@
-name: Build NetHunter Kernel Garnet
+name: Build WiFi Modules Garnet
 
 on:
   workflow_dispatch:
     inputs:
-      kernel_repo:
-        description: 'URL Git Source Kernel Garnet (5.10)'
+      local_version:
+        description: 'Akhiran uname -r HP Anda'
         required: true
-        default: 'https://github.com/crdroidandroid/android_xiaomi_kernel_garnet.git'
-      kernel_branch:
-        description: 'Nama Branch Kernel'
-        required: true
-        default: '17.0'
-      defconfig_name:
-        description: 'Nama Defconfig (cek arch/arm64/configs/)'
-        required: true
-        default: 'vendor/garnet-qgki_defconfig'
+        default: '-InnOVaTioN+'
 
 jobs:
   build:
@@ -23,60 +15,51 @@ jobs:
       - name: Checkout Builder Repo
         uses: actions/checkout@v4
 
-      - name: Bersihkan Ruang Penyimpanan Runner
+      - name: Bersihkan Ruang Penyimpanan
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get clean
-          df -h
 
-      - name: Install Dependensi Kompilasi
+      - name: Install Dependensi
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses5-dev libssl-dev libxml2-utils lld llvm python3 unzip wget zip
 
-      - name: Clone Source Kernel Garnet
-        run: |
-          git clone --depth=1 -b ${{ github.event.inputs.kernel_branch }} ${{ github.event.inputs.kernel_repo }} kernel_src
-
-      - name: Clone Kali NetHunter Kernel Builder & AnyKernel3
-        run: |
-          git clone --depth=1 https://gitlab.com/kalilinux/nethunter/build-scripts/kali-nethunter-kernel-builder.git
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git
-
-      - name: Terapkan Patch NetHunter 5.10 & Konfigurasi WiFi
-        run: |
-          cd kernel_src
-          # Terapkan patch mac80211 injection 5.10 dari repo Kali NetHunter jika tersedia
-          for p in nethunter-builder/patches/5.10/*.patch; do
-            [ -e "$p" ] && patch -p1 --forward < "$p" || true
-          done
-          # Gabungkan konfigurasi driver WiFi ke defconfig
-          cat ../wifi.config >> arch/arm64/configs/${{ github.event.inputs.defconfig_name }}
-
-      - name: Unduh Toolchain Clang
+      - name: Clone Source Kernel 5.10 Garnet & Clang
         run: |
           set -e
-          git clone --depth=1 https://gitlab.com/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r522817.git clang
-          find clang -maxdepth 3 -name "clang" -type f
+          K_HOST="github.com"
+          K_PATH="crdroidandroid/android_xiaomi_kernel_garnet.git"
+          C_HOST="gitlab.com"
+          C_PATH="crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r522817.git"
+          git clone --depth=1 -b 17.0 "https://${K_HOST}/${K_PATH}" kernel_src
+          git clone --depth=1 "https://${C_HOST}/${C_PATH}" clang
 
-      - name: Compile Kernel Garnet
+      - name: Siapkan Konfigurasi & Compile Modul WiFi (.ko)
         run: |
           set -e
           CLANG_BIN=$(dirname $(find "$PWD/clang" -maxdepth 3 -name "clang" -type f | head -n 1))
           export PATH="$CLANG_BIN:$PATH"
+          mkdir -p kernel_src/out
+          cp garnet_asli.config kernel_src/out/.config
+          cat wifi_modules.config >> kernel_src/out/.config
           cd kernel_src
-          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ${{ github.event.inputs.defconfig_name }}
-          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- Image || make -j1 O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- Image
-          
-      - name: Bungkus ke AnyKernel3 Zip
-        run: |
-          cp kernel_src/out/arch/arm64/boot/Image AnyKernel3/
-          [ -f kernel_src/out/arch/arm64/boot/dtbo.img ] && cp kernel_src/out/arch/arm64/boot/dtbo.img AnyKernel3/ || true
-          cd AnyKernel3
-          zip -r9 ../NetHunter-Garnet-Kernel.zip * -x .git README.md *placeholder
+          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- olddefconfig
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" modules_prepare
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" M=net/wireless modules
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" M=net/mac80211 modules
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" M=drivers/net/usb modules
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" M=drivers/net/wireless modules
 
-      - name: Upload Hasil Build
+      - name: Kumpulkan Semua File .ko ke Zip
+        run: |
+          mkdir -p wifi_ko_pack
+          find kernel_src/out -name "*.ko" -exec cp {} wifi_ko_pack/ \;
+          cd wifi_ko_pack
+          zip -r9 ../Garnet-WiFi-Modules-KO.zip *.ko
+
+      - name: Upload Hasil Modul .ko
         uses: actions/upload-artifact@v4
         with:
-          name: NetHunter-Garnet-Kernel
-          path: NetHunter-Garnet-Kernel.zip
+          name: Garnet-WiFi-Modules-KO
+          path: Garnet-WiFi-Modules-KO.zip
