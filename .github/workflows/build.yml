@@ -1,0 +1,81 @@
+name: Build NetHunter Kernel Garnet
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: 'URL Git Source Kernel Garnet (5.10)'
+        required: true
+        default: 'https://github.com/crdroidandroid/android_xiaomi_kernel_garnet.git'
+      kernel_branch:
+        description: 'Nama Branch Kernel'
+        required: true
+        default: '17.0'
+      defconfig_name:
+        description: 'Nama Defconfig (cek arch/arm64/configs/)'
+        required: true
+        default: 'vendor/garnet-qgki_defconfig'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Builder Repo
+        uses: actions/checkout@v4
+
+      - name: Bersihkan Ruang Penyimpanan Runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h
+
+      - name: Install Dependensi Kompilasi
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses5-dev libssl-dev libxml2-utils lld llvm python3 unzip wget zip
+
+      - name: Clone Source Kernel Garnet
+        run: |
+          git clone --depth=1 -b ${{ github.event.inputs.kernel_branch }} ${{ github.event.inputs.kernel_repo }} kernel_src
+
+      - name: Clone Kali NetHunter Kernel Builder & AnyKernel3
+        run: |
+          git clone --depth=1 https://gitlab.com/kalilinux/nethunter/build-scripts/kali-nethunter-kernel-builder.git
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git
+
+      - name: Terapkan Patch NetHunter 5.10 & Konfigurasi WiFi
+        run: |
+          cd kernel_src
+          # Terapkan patch mac80211 injection 5.10 dari repo Kali NetHunter jika tersedia
+          for p in nethunter-builder/patches/5.10/*.patch; do
+            [ -e "$p" ] && patch -p1 --forward < "$p" || true
+          done
+          # Gabungkan konfigurasi driver WiFi ke defconfig
+          cat ../wifi.config >> arch/arm64/configs/${{ github.event.inputs.defconfig_name }}
+
+      - name: Unduh Toolchain Clang
+        run: |
+          mkdir -p clang
+          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r530567.tar.gz
+          tar -xzf clang.tar.gz -C clang
+          rm clang.tar.gz
+
+      - name: Compile Kernel Garnet
+        run: |
+          export PATH="$PWD/clang/bin:$PATH"
+          cd kernel_src
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 ${{ github.event.inputs.defconfig_name }}
+          make -j$(nproc --all) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 Image dtbo.img
+
+      - name: Bungkus ke AnyKernel3 Zip
+        run: |
+          cp kernel_src/out/arch/arm64/boot/Image AnyKernel3/
+          [ -f kernel_src/out/arch/arm64/boot/dtbo.img ] && cp kernel_src/out/arch/arm64/boot/dtbo.img AnyKernel3/ || true
+          cd AnyKernel3
+          zip -r9 ../NetHunter-Garnet-Kernel.zip * -x .git README.md *placeholder
+
+      - name: Upload Hasil Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetHunter-Garnet-Kernel
+          path: NetHunter-Garnet-Kernel.zip
