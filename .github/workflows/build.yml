@@ -46,6 +46,7 @@ jobs:
           cd kernel_src
           sed -i 's/^SUBLEVEL = .*/SUBLEVEL = 269/' Makefile
           sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION=""/' out/.config
+          sed -i 's/# CONFIG_MODVERSIONS is not set/CONFIG_MODVERSIONS=y/' out/.config
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- olddefconfig
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" modules_prepare
           find net/wireless net/mac80211 drivers/net/wireless -name "*.h" -exec cp --parents {} out/ \;
