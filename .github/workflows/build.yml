@@ -57,15 +57,18 @@ jobs:
         run: |
           set -e
           git clone --depth=1 https://gitlab.com/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r522817.git
-          ls -la clang/bin/clang
+          find clang -maxdepth 3 -name "clang" -type f
 
       - name: Compile Kernel Garnet
         run: |
-          export PATH="$PWD/clang/bin:$PATH"
+          set -e
+          CLANG_BIN=$(dirname $(find "$PWD/clang" -maxdepth 3 -name "clang" -type f | head -n 1))
+          echo "Clang ditemukan di: $CLANG_BIN"
+          export PATH="$CLANG_BIN:$PATH"
           cd kernel_src
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 ${{ github.event.inputs.defconfig_name }}
           make -j$(nproc --all) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 Image dtbo.img
-
+          
       - name: Bungkus ke AnyKernel3 Zip
         run: |
           cp kernel_src/out/arch/arm64/boot/Image AnyKernel3/
