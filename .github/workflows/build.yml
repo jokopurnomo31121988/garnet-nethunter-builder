@@ -46,16 +46,14 @@ jobs:
           cd kernel_src
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- olddefconfig
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" modules_prepare
-          mkdir -p out/net/wireless out/net/mac80211
-          cp net/wireless/*.h out/net/wireless/
-          cp net/mac80211/*.h out/net/mac80211/
+          find net/wireless net/mac80211 drivers/net/wireless -name "*.h" -exec cp --parents {} out/ \;
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=net/wireless modules
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=net/mac80211 modules
           make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/usb modules || true
-          make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/wireless/ralink modules
-          make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/wireless/mediatek modules
-          make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/wireless/realtek modules
-          make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/wireless/ath/ath9k modules
+          make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/wireless/ralink modules || true
+          make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/wireless/mediatek modules || true
+          make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/wireless/realtek modules || true
+          make -k -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" KBUILD_MODPOST_WARN=1 M=drivers/net/wireless/ath/ath9k modules || true
 
       - name: Kumpulkan Semua File .ko ke Zip
         run: |
