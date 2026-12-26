@@ -32,8 +32,8 @@ jobs:
           K_PATH="crdroidandroid/android_xiaomi_kernel_garnet.git"
           C_HOST="gitlab.com"
           C_PATH="crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r522817.git"
-          git clone --depth=1 -b 17.0 "https://${K_HOST}/${K_PATH}" kernel_src
-          git clone --depth=1 "https://${C_HOST}/${C_PATH}" clang
+          git clone --depth=1 -b 15.0 "https://${K_HOST}/${K_PATH}" kernel_src
+          git clone --depth=1 "$C_HOST" clang 2>/dev/null || git clone --depth=1 "https://${C_HOST}/${C_PATH}" clang
 
       - name: Siapkan Konfigurasi & Compile Modul WiFi (.ko)
         run: |
@@ -44,6 +44,8 @@ jobs:
           cp garnet_asli.config kernel_src/out/.config
           cat wifi_modules.config >> kernel_src/out/.config
           cd kernel_src
+          sed -i 's/^SUBLEVEL = .*/SUBLEVEL = 269/' Makefile
+          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION=""/' out/.config
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- olddefconfig
           make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LOCALVERSION="${{ github.event.inputs.local_version }}" modules_prepare
           find net/wireless net/mac80211 drivers/net/wireless -name "*.h" -exec cp --parents {} out/ \;
