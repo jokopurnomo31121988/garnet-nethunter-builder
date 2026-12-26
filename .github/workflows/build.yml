@@ -63,11 +63,10 @@ jobs:
         run: |
           set -e
           CLANG_BIN=$(dirname $(find "$PWD/clang" -maxdepth 3 -name "clang" -type f | head -n 1))
-          echo "Clang ditemukan di: $CLANG_BIN"
           export PATH="$CLANG_BIN:$PATH"
           cd kernel_src
-          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 ${{ github.event.inputs.defconfig_name }}
-          make -j$(nproc --all) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 Image dtbo.img
+          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ${{ github.event.inputs.defconfig_name }}
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- Image || make -j1 O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- Image
           
       - name: Bungkus ke AnyKernel3 Zip
         run: |
