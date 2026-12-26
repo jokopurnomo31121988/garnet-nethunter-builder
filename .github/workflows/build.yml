@@ -56,7 +56,7 @@ jobs:
       - name: Unduh Toolchain Clang
         run: |
           set -e
-          git clone --depth=1 https://gitlab.com/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r522817.git
+          git clone --depth=1 https://gitlab.com/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r522817.git clang
           find clang -maxdepth 3 -name "clang" -type f
 
       - name: Compile Kernel Garnet
